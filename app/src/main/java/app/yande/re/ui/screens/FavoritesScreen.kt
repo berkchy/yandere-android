@@ -179,5 +179,6 @@ fun FavoritesScreen(
             }
         }
         }
+        }
     }
 }
