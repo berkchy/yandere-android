@@ -18,12 +18,12 @@ val AppShapes = Shapes(
 
 object AppRadius {
     val ExtraSmall = 8.dp
-    /** Pagination buttons, rating toggles, chips/badges. */
-    val Control = 12.dp
-    val Medium = 16.dp
-    /** Post cards. */
-    val Card = 20.dp
-    val ExtraLarge = 28.dp
+    /** Pagination buttons, rating toggle pills, chips. */
+    val Control = 16.dp
+    val Medium = 20.dp
+    /** Post cards: large grouped rounding, Metrolist-style. */
+    val Card = 24.dp
+    val ExtraLarge = 32.dp
     /** Fully-rounded search capsule (half of the search height). */
     val Search = 24.dp
 }
@@ -44,9 +44,13 @@ object AppHeader {
     val ControlSize = 32.dp
 }
 
-/** Feed grid padding / gutters, shared by every layout mode. */
+/**
+ * Feed grid padding / gutters, shared by every layout mode. The 12dp top
+ * inset gives the first row clean breathing room under the header (no
+ * clipped/half-visible strip at the top of the grid).
+ */
 object AppFeed {
-    val Padding = 8.dp
-    val Spacing = 8.dp
-    val SingleColumnSpacing = 12.dp
+    val Padding = 12.dp
+    val Spacing = 12.dp
+    val SingleColumnSpacing = 16.dp
 }

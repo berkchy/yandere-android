@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -37,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -48,7 +48,6 @@ import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import app.yande.re.model.Post
 import app.yande.re.ui.FeedLayout
-import app.yande.re.ui.theme.AppRadius
 import app.yande.re.ui.theme.AppSpacing
 
 /**
@@ -103,11 +102,14 @@ fun PostCard(
                 ),
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            // Borderless/elevationless: the tonal container itself (deep
+            // warm dark surface underneath) provides the separation.
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column {
-                Box {
+                // Clip artwork to the card shape so image corners can never
+                // poke outside the rounded card (stray strips at edges).
+                Box(modifier = Modifier.clip(MaterialTheme.shapes.large)) {
                     SubcomposeAsyncImage(
                         model = post.gridImageUrl,
                         contentDescription = "Post ${post.id}",
@@ -125,10 +127,9 @@ fun PostCard(
 
                     RatingBadge(
                         post = post,
-                        showLabel = feedLayout == FeedLayout.SINGLE_COLUMN,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(AppSpacing.Small)
+                            .padding(AppSpacing.ExtraSmall)
                     )
 
                     IconButton(
@@ -137,16 +138,21 @@ fun PostCard(
                             .align(Alignment.TopEnd)
                             .padding(AppSpacing.ExtraSmall)
                     ) {
+                        // Fixed tonal chip (not artwork-dependent): light
+                        // container + subtle border stays legible over both
+                        // bright and dark artwork in either theme.
                         Surface(
                             shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.55f),
-                            contentColor = Color.White
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         ) {
                             Icon(
                                 imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                                tint = if (isFavorite) MaterialTheme.colorScheme.primary else Color.White,
-                                modifier = Modifier.padding(6.dp).size(20.dp)
+                                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(7.dp).size(19.dp)
                             )
                         }
                     }
@@ -161,12 +167,13 @@ fun PostCard(
 }
 
 /**
- * Single-letter S/Q/E badge on a dark scrim. The scrim + white text keep it
- * readable over bright artwork in both themes, and the coloured dot makes
- * the rating recognisable at a glance. Expanded label only in list mode.
+ * Compact single-letter S/Q/E badge (~20dp tall) on a subtle dark scrim.
+ * Letter-only in every layout (the single-column footer spells the rating
+ * out), with a tiny coloured dot — recognisable at a glance, negligible
+ * clutter over the artwork, readable on bright and dark images alike.
  */
 @Composable
-private fun RatingBadge(post: Post, showLabel: Boolean, modifier: Modifier = Modifier) {
+private fun RatingBadge(post: Post, modifier: Modifier = Modifier) {
     val (letter, dotColor) = when (post.rating.lowercase()) {
         "q" -> "Q" to Color(0xFFFFC107)
         "e" -> "E" to Color(0xFFFF6B81)
@@ -174,26 +181,25 @@ private fun RatingBadge(post: Post, showLabel: Boolean, modifier: Modifier = Mod
     }
     Surface(
         modifier = modifier,
-        color = Color.Black.copy(alpha = 0.60f),
+        color = Color.Black.copy(alpha = 0.55f),
         contentColor = Color.White,
-        shape = RoundedCornerShape(AppRadius.Control)
+        shape = CircleShape
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = AppSpacing.Small, vertical = AppSpacing.ExtraSmall),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.ExtraSmall)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 Modifier
-                    .size(8.dp)
+                    .size(6.dp)
                     .background(dotColor, CircleShape)
             )
             Text(
-                text = if (showLabel) "$letter · ${post.ratingLabel}" else letter,
-                style = MaterialTheme.typography.labelMedium,
+                text = letter,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
     }

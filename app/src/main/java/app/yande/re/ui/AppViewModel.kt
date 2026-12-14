@@ -10,7 +10,9 @@ import app.yande.re.model.DownloadRecord
 import app.yande.re.model.FavoritePost
 import app.yande.re.model.Post
 import app.yande.re.util.DownloadUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class GalleryUiState(
@@ -54,40 +57,36 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
     val selectedPost: StateFlow<Post?> = _selectedPost.asStateFlow()
 
     private var initialized = false
+    private var loadJob: Job? = null
     private val monitorJobs = mutableMapOf<Long, Job>()
 
     fun initialize() {
         if (initialized) return
         initialized = true
         viewModelScope.launch {
-            settings.collect { s ->
-                val current = _gallery.value
-                if (!current.isLoading && current.posts.isEmpty() && current.appliedTags.isEmpty() && current.query.isEmpty() && current.error == null && current.page == 1) {
-                    _gallery.update {
-                        it.copy(
-                            page = s.lastPage.coerceAtLeast(1),
-                            pageSize = s.pageSize,
-                            query = s.lastTags,
-                            appliedTags = s.lastTags,
-                            safeEnabled = s.safeEnabled,
-                            questionableEnabled = s.questionableEnabled,
-                            explicitEnabled = s.explicitEnabled,
-                            feedLayout = FeedLayout.fromStorage(s.feedLayout)
-                        )
-                    }
-                    loadPosts()
-                } else {
-                    _gallery.update {
-                        it.copy(
-                            safeEnabled = s.safeEnabled,
-                            questionableEnabled = s.questionableEnabled,
-                            explicitEnabled = s.explicitEnabled,
-                            pageSize = s.pageSize,
-                            feedLayout = FeedLayout.fromStorage(s.feedLayout)
-                        )
-                    }
-                }
+            // Read the raw DataStore flow, NOT the `settings` StateFlow: the
+            // StateFlow's initial value is a synthetic UserSettings() default
+            // (S only), so collecting it dispatched the first feed request
+            // with the wrong rating filter before persisted prefs arrived,
+            // and the later real emission never reloaded the feed. first()
+            // suspends until DataStore emits the actual saved values, so the
+            // initial request strictly uses the persisted S/Q/E state.
+            // Ongoing changes need no collector: every setter below updates
+            // _gallery synchronously before persisting and reloading.
+            val s = repository.settings.first()
+            _gallery.update {
+                it.copy(
+                    page = s.lastPage.coerceAtLeast(1),
+                    pageSize = s.pageSize,
+                    query = s.lastTags,
+                    appliedTags = s.lastTags,
+                    safeEnabled = s.safeEnabled,
+                    questionableEnabled = s.questionableEnabled,
+                    explicitEnabled = s.explicitEnabled,
+                    feedLayout = FeedLayout.fromStorage(s.feedLayout)
+                )
             }
+            loadPosts()
         }
     }
 
@@ -260,7 +259,10 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
 
     private fun loadPosts() {
         val snapshot = _gallery.value
-        viewModelScope.launch {
+        // Cancel any in-flight request so a stale snapshot (e.g. toggled
+        // filters mid-flight) can never overwrite the newest result.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _gallery.update { it.copy(isLoading = true, error = null) }
             try {
                 val ratingTag = buildRatingApiTag(snapshot.safeEnabled, snapshot.questionableEnabled, snapshot.explicitEnabled)
@@ -270,6 +272,7 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
                     .trim()
                     .ifBlank { null }
                 val fetched = repository.fetchPosts(snapshot.page, snapshot.pageSize, tags)
+                if (!isActive) return@launch
                 val filtered = fetched.filter { post ->
                     when (post.rating.lowercase()) {
                         "s" -> snapshot.safeEnabled
@@ -279,6 +282,8 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
                     }
                 }
                 _gallery.update { it.copy(posts = filtered, isLoading = false, error = null) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _gallery.update {
                     it.copy(

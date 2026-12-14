@@ -94,8 +94,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -161,6 +163,7 @@ fun GalleryScreen(
     val context = LocalContext.current
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             // One visually-integrated header block: compact top bar, search
             // capsule and pagination row all share surfaceContainerLow, so
@@ -173,7 +176,7 @@ fun GalleryScreen(
                     onSettings = { showSettings = true }
                 )
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Column(modifier = Modifier.padding(horizontal = AppSpacing.Small, vertical = AppSpacing.ExtraSmall)) {
+                    Column(modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = AppSpacing.ExtraSmall)) {
                         SearchCapsule(
                             query = state.query,
                             onQueryChange = onQueryChange,
@@ -201,12 +204,12 @@ fun GalleryScreen(
             }
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().clipToBounds().padding(padding)) {
             AnimatedContent(
                 targetState = FeedContentKey(state.isLoading, state.error, state.posts, state.feedLayout),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
                 label = "galleryContent",
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().clipToBounds()
             ) { key ->
                 when {
                     key.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -305,7 +308,7 @@ private fun CompactTopBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(AppHeader.TopBarHeight)
-                .padding(horizontal = AppSpacing.Small),
+                .padding(horizontal = AppSpacing.Medium),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.ExtraSmall)
         ) {
@@ -343,7 +346,9 @@ private fun SearchCapsule(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        // Borderless capsule at rest (Metrolist-style tonal separation);
+        // the primary border appears only while focused.
+        unfocusedBorderColor = Color.Transparent,
         cursorColor = MaterialTheme.colorScheme.primary
     )
     OutlinedTextField(
@@ -602,7 +607,7 @@ private fun FeedGrid(
         FeedLayout.SINGLE_COLUMN -> LazyColumn(
             contentPadding = PaddingValues(AppFeed.Padding),
             verticalArrangement = Arrangement.spacedBy(AppFeed.SingleColumnSpacing),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().clipToBounds()
         ) {
             listItems(key.posts, key = { it.id }) { post ->
                 PostCardItem(
@@ -624,7 +629,7 @@ private fun FeedGrid(
             contentPadding = PaddingValues(AppFeed.Padding),
             verticalArrangement = Arrangement.spacedBy(AppFeed.Spacing),
             horizontalArrangement = Arrangement.spacedBy(AppFeed.Spacing),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().clipToBounds()
         ) {
             gridItems(key.posts, key = { it.id }) { post ->
                 PostCardItem(
@@ -646,7 +651,7 @@ private fun FeedGrid(
             contentPadding = PaddingValues(AppFeed.Padding),
             verticalItemSpacing = AppFeed.Spacing,
             horizontalArrangement = Arrangement.spacedBy(AppFeed.Spacing),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().clipToBounds()
         ) {
             staggeredItems(key.posts, key = { it.id }) { post ->
                 PostCardItem(
@@ -784,10 +789,10 @@ private fun QuickActionRow(
 }
 
 /**
- * Rating toggle with an unmistakable active/inactive contrast pair: filled
- * primary (onPrimary icon) when on, dark surface + full-strength onSurface
- * icon + outline border when off — instead of tonal containers that blend
- * into the search field on dark surfaces.
+ * Rating toggle pill (icon + S/Q/E letter). Active vs inactive is
+ * unmistakable on the dark capsule: filled primary with onPrimary content
+ * when on; lighter surfaceContainerHighest with full-strength onSurface
+ * content and an outline border when off.
  */
 @Composable
 private fun RatingIconButton(
@@ -799,21 +804,26 @@ private fun RatingIconButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(AppHeader.ControlSize),
-        shape = RoundedCornerShape(AppRadius.Control),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.height(AppHeader.ControlSize),
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.height(AppHeader.ControlSize).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.ExtraSmall)
+        ) {
             Icon(
                 icon,
                 contentDescription = "$label rating ($letter), ${if (selected) "on" else "off"}",
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(15.dp)
             )
+            Text(letter, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
