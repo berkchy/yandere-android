@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import app.yande.re.R
 import app.yande.re.ui.theme.AppHeader
 import app.yande.re.ui.theme.AppRadius
