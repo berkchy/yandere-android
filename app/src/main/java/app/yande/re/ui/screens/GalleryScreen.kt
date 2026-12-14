@@ -573,7 +573,7 @@ private fun JumpToPageDialog(currentPage: Int, onDismiss: () -> Unit, onJump: (I
                     Text(if (fieldValue.text.isNotEmpty() && !isValid) "Enter a page number of 1 or more" else "Current page is $currentPage")
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = submit, onDone = submit),
+                keyboardActions = KeyboardActions(onGo = { submit() }, onDone = { submit() }),
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
             )
