@@ -212,10 +212,10 @@ fun GalleryScreen(
                     onRefresh()
                 },
                 state = pullRefreshState,
-                indicator = { indicatorState, refreshing ->
+                indicator = {
                     PullToRefreshDefaults.Indicator(
-                        state = indicatorState,
-                        isRefreshing = refreshing,
+                        state = pullRefreshState,
+                        isRefreshing = pullRefreshing,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         color = MaterialTheme.colorScheme.primary
                     )
