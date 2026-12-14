@@ -51,4 +51,5 @@ class PostRepository(
     suspend fun setDownloadFolder(folder: String) = settingsDataStore.setDownloadFolder(folder)
     suspend fun setWifiOnlyDownloads(enabled: Boolean) = settingsDataStore.setWifiOnlyDownloads(enabled)
     suspend fun setFilenamePattern(pattern: String) = settingsDataStore.setFilenamePattern(pattern)
+    suspend fun setFeedLayout(layout: String) = settingsDataStore.setFeedLayout(layout)
 }

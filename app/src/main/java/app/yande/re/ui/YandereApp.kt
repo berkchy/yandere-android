@@ -4,13 +4,16 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +35,16 @@ import app.yande.re.ui.navigation.Routes
 import app.yande.re.ui.screens.DetailScreen
 import app.yande.re.ui.screens.FavoritesScreen
 import app.yande.re.ui.screens.GalleryScreen
+
+/** Selected state uses the secondary container pill, matching the header. */
+@Composable
+private fun navigationBarItemColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -56,7 +69,12 @@ fun YandereApp(viewModel: AppViewModel) {
         Scaffold(
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar {
+                    // Shares the header surface colour so top and bottom
+                    // bars frame the (now taller) feed consistently.
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp
+                    ) {
                         NavigationBarItem(
                             selected = currentRoute == Routes.GALLERY,
                             onClick = {
@@ -67,7 +85,8 @@ fun YandereApp(viewModel: AppViewModel) {
                                 }
                             },
                             icon = { Icon(Icons.Filled.Explore, contentDescription = "Explore") },
-                            label = { Text("Explore") }
+                            label = { Text("Explore") },
+                            colors = navigationBarItemColors()
                         )
                         NavigationBarItem(
                             selected = currentRoute == Routes.FAVORITES,
@@ -79,13 +98,15 @@ fun YandereApp(viewModel: AppViewModel) {
                                 }
                             },
                             icon = { Icon(Icons.Filled.Favorite, contentDescription = "Favorites") },
-                            label = { Text("Favorites") }
+                            label = { Text("Favorites") },
+                            colors = navigationBarItemColors()
                         )
                         NavigationBarItem(
                             selected = showDownloads,
                             onClick = { showDownloads = true },
                             icon = { Icon(Icons.Filled.Download, contentDescription = "Downloads") },
-                            label = { Text("Downloads") }
+                            label = { Text("Downloads") },
+                            colors = navigationBarItemColors()
                         )
                     }
                 }
@@ -120,6 +141,8 @@ fun YandereApp(viewModel: AppViewModel) {
                             viewModel.selectPost(post)
                             navController.navigate(Routes.detail(post.id))
                         },
+                        onDownload = { post -> viewModel.enqueueDownload(context, post) },
+                        onLayoutChange = viewModel::setFeedLayout,
                         animatedVisibilityScope = this@composable,
                         sharedTransitionScope = this@SharedTransitionLayout
                     )

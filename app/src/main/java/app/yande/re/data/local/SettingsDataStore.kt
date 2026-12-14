@@ -22,7 +22,8 @@ data class UserSettings(
     val lastTags: String = "",
     val downloadFolder: String = "Pictures/yande.re",
     val wifiOnlyDownloads: Boolean = false,
-    val filenamePattern: String = "post_id"
+    val filenamePattern: String = "post_id",
+    val feedLayout: String = "staggered"
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -38,6 +39,7 @@ class SettingsDataStore(private val context: Context) {
         val DOWNLOAD_FOLDER = stringPreferencesKey("download_folder")
         val WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
         val FILENAME_PATTERN = stringPreferencesKey("filename_pattern")
+        val FEED_LAYOUT = stringPreferencesKey("feed_layout")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -52,7 +54,8 @@ class SettingsDataStore(private val context: Context) {
             lastTags = prefs[Keys.LAST_TAGS] ?: "",
             downloadFolder = prefs[Keys.DOWNLOAD_FOLDER] ?: "Pictures/yande.re",
             wifiOnlyDownloads = prefs[Keys.WIFI_ONLY_DOWNLOADS] ?: false,
-            filenamePattern = prefs[Keys.FILENAME_PATTERN] ?: "post_id"
+            filenamePattern = prefs[Keys.FILENAME_PATTERN] ?: "post_id",
+            feedLayout = prefs[Keys.FEED_LAYOUT] ?: "staggered"
         )
     }
 
@@ -69,4 +72,5 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setDownloadFolder(folder: String) = context.dataStore.edit { it[Keys.DOWNLOAD_FOLDER] = folder }
     suspend fun setWifiOnlyDownloads(enabled: Boolean) = context.dataStore.edit { it[Keys.WIFI_ONLY_DOWNLOADS] = enabled }
     suspend fun setFilenamePattern(pattern: String) = context.dataStore.edit { it[Keys.FILENAME_PATTERN] = pattern }
+    suspend fun setFeedLayout(layout: String) = context.dataStore.edit { it[Keys.FEED_LAYOUT] = layout }
 }

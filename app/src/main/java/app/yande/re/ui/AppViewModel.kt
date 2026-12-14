@@ -30,7 +30,8 @@ data class GalleryUiState(
     val appliedTags: String = "",
     val safeEnabled: Boolean = true,
     val questionableEnabled: Boolean = false,
-    val explicitEnabled: Boolean = false
+    val explicitEnabled: Boolean = false,
+    val feedLayout: FeedLayout = FeedLayout.STAGGERED
 )
 
 class AppViewModel(private val repository: PostRepository) : ViewModel() {
@@ -70,7 +71,8 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
                             appliedTags = s.lastTags,
                             safeEnabled = s.safeEnabled,
                             questionableEnabled = s.questionableEnabled,
-                            explicitEnabled = s.explicitEnabled
+                            explicitEnabled = s.explicitEnabled,
+                            feedLayout = FeedLayout.fromStorage(s.feedLayout)
                         )
                     }
                     loadPosts()
@@ -80,7 +82,8 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
                             safeEnabled = s.safeEnabled,
                             questionableEnabled = s.questionableEnabled,
                             explicitEnabled = s.explicitEnabled,
-                            pageSize = s.pageSize
+                            pageSize = s.pageSize,
+                            feedLayout = FeedLayout.fromStorage(s.feedLayout)
                         )
                     }
                 }
@@ -135,6 +138,12 @@ class AppViewModel(private val repository: PostRepository) : ViewModel() {
             repository.setLastPage(1)
         }
         loadPosts()
+    }
+
+    fun setFeedLayout(layout: FeedLayout) {
+        if (layout == _gallery.value.feedLayout) return
+        _gallery.update { it.copy(feedLayout = layout) }
+        viewModelScope.launch { repository.setFeedLayout(layout.storageValue) }
     }
 
     fun toggleDarkMode(enabled: Boolean) = viewModelScope.launch { repository.setDarkMode(enabled) }
