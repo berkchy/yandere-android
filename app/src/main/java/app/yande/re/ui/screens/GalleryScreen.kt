@@ -32,11 +32,9 @@ import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Download
@@ -50,7 +48,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Explicit
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
@@ -68,7 +65,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,19 +74,20 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +105,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.yande.re.data.local.UserSettings
 import app.yande.re.model.Post
 import app.yande.re.ui.FeedLayout
 import app.yande.re.ui.GalleryUiState
@@ -131,7 +127,6 @@ private data class FeedContentKey(
 fun GalleryScreen(
     state: GalleryUiState,
     favoriteIds: Set<Long>,
-    settings: UserSettings,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onTagClick: (String) -> Unit,
@@ -140,20 +135,21 @@ fun GalleryScreen(
     onNextPage: () -> Unit,
     onPageSizeChange: (Int) -> Unit,
     onRatingsChange: (Boolean, Boolean, Boolean) -> Unit,
-    onToggleDarkMode: (Boolean) -> Unit,
-    onToggleDynamicColor: (Boolean) -> Unit,
-    onDownloadFolderChange: (String) -> Unit,
-    onWifiOnlyDownloadsChange: (Boolean) -> Unit,
-    onFilenamePatternChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onToggleFavorite: (Post) -> Unit,
     onPostClick: (Post) -> Unit,
     onDownload: (Post) -> Unit,
     onLayoutChange: (FeedLayout) -> Unit,
+    onDownloadsClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     animatedVisibilityScope: AnimatedVisibilityScope,
     sharedTransitionScope: SharedTransitionScope
 ) {
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var pullRefreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
+    LaunchedEffect(state.isLoading) {
+        if (!state.isLoading) pullRefreshing = false
+    }
     var viewMenuExpanded by remember { mutableStateOf(false) }
     var quickActionPost by remember { mutableStateOf<Post?>(null) }
     val pageSizes = listOf(20, 40, 60)
@@ -173,8 +169,8 @@ fun GalleryScreen(
                             Icon(feedLayoutIcon(state.feedLayout), contentDescription = "Feed layout: ${state.feedLayout.label}. Tap to switch layout")
                         }
                     }
-                    IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+                    IconButton(onClick = onDownloadsClick) { Icon(Icons.Filled.Download, contentDescription = "Downloads") }
+                    IconButton(onClick = onSettingsClick) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = AppSpacing.ExtraSmall)) {
@@ -206,6 +202,26 @@ fun GalleryScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().clipToBounds().padding(padding)) {
+            // Pull-to-refresh replaces the old top-bar refresh icon: the
+            // Material 3 indicator appears while pulling at the top of
+            // the feed and stays until the load finishes.
+            PullToRefreshBox(
+                isRefreshing = pullRefreshing,
+                onRefresh = {
+                    pullRefreshing = true
+                    onRefresh()
+                },
+                state = pullRefreshState,
+                indicator = { indicatorState, refreshing ->
+                    PullToRefreshDefaults.Indicator(
+                        state = indicatorState,
+                        isRefreshing = refreshing,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
             AnimatedContent(
                 targetState = FeedContentKey(state.isLoading, state.error, state.posts, state.feedLayout),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
@@ -237,6 +253,7 @@ fun GalleryScreen(
                     )
                 }
             }
+            }
         }
     }
 
@@ -259,60 +276,6 @@ fun GalleryScreen(
                 quickActionPost = null
             }
         )
-    }
-
-    if (showSettings) {
-        ModalBottomSheet(
-            onDismissRequest = { showSettings = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            scrimColor = Color.Black.copy(alpha = 0.45f),
-            shape = RoundedCornerShape(topStart = AppRadius.ExtraLarge, topEnd = AppRadius.ExtraLarge),
-            dragHandle = { BottomSheetDefaults.DragHandle(modifier = Modifier.padding(vertical = AppSpacing.Small)) }
-        ) {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = AppSpacing.Large, vertical = AppSpacing.Small)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
-            ) {
-                Text("Settings", style = MaterialTheme.typography.titleMedium)
-                // Grouped tonal setting cards (Metrolist-style): related
-                // rows share one rounded surfaceContainerHigh container.
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
-                    Column(modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = AppSpacing.Small)) {
-                        SettingRow("Dark mode", "Use dark theme", settings.darkMode, onToggleDarkMode)
-                        SettingRow("Dynamic color", "Use Material You colors on Android 12+", settings.dynamicColor, onToggleDynamicColor)
-                    }
-                }
-                Text("Downloads", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
-                    Column(modifier = Modifier.padding(AppSpacing.Medium), verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
-                        OutlinedTextField(
-                            value = settings.downloadFolder,
-                            onValueChange = onDownloadFolderChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            label = { Text("Download subfolder") },
-                            placeholder = { Text("Pictures/YandeM3") },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        )
-                        SettingRow("Wi-Fi only downloads", "Allow downloads only on Wi-Fi", settings.wifiOnlyDownloads, onWifiOnlyDownloadsChange)
-                        Text("Filename pattern", style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
-                            FilterChip(selected = settings.filenamePattern == "post_id", onClick = { onFilenamePatternChange("post_id") }, label = { Text("Post ID") }, shape = MaterialTheme.shapes.medium)
-                            FilterChip(selected = settings.filenamePattern == "yande_id_md5", onClick = { onFilenamePatternChange("yande_id_md5") }, label = { Text("yande_<id>_<hash>") }, shape = MaterialTheme.shapes.medium)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(AppSpacing.Medium))
-            }
-        }
     }
 }
 
@@ -839,13 +802,3 @@ private fun CompactTooltip(text: String, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun SettingRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}

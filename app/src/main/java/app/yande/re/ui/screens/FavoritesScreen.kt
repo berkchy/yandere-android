@@ -20,9 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +36,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -52,22 +64,52 @@ fun FavoritesScreen(
     onPostClick: (FavoritePost) -> Unit,
     onRemove: (Long) -> Unit,
     onTagClick: (String) -> Unit,
+    onDownloadsClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onRefresh: () -> Unit,
+    isRefreshInProgress: Boolean,
     animatedVisibilityScope: AnimatedVisibilityScope,
     sharedTransitionScope: SharedTransitionScope
 ) {
+    var pullRefreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
+    LaunchedEffect(isRefreshInProgress) {
+        if (!isRefreshInProgress) pullRefreshing = false
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Same shared header as Explore (logo, height, tone, padding) so
         // switching tabs never makes the top-left element jump.
-        topBar = { AppHeaderBar(title = "Favorites") }
+        topBar = {
+            AppHeaderBar(title = "Favorites") {
+                IconButton(onClick = onDownloadsClick) { Icon(Icons.Filled.Download, contentDescription = "Downloads") }
+                IconButton(onClick = onSettingsClick) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+            }
+        }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = pullRefreshing,
+            onRefresh = {
+                pullRefreshing = true
+                onRefresh()
+            },
+            state = pullRefreshState,
+            indicator = { indicatorState, refreshing ->
+                PullToRefreshDefaults.Indicator(
+                    state = indicatorState,
+                    isRefreshing = refreshing,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         if (favorites.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Small),
-                    modifier = Modifier.padding(AppSpacing.ExtraLarge)
-                ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Small, Alignment.CenterVertically),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(AppSpacing.ExtraLarge)
+            ) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Icon(
                             Icons.Outlined.FavoriteBorder,
@@ -77,22 +119,19 @@ fun FavoritesScreen(
                         )
                     }
                     Text("No favorites yet", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Tap the heart on any post in Explore to save it here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    "Tap the heart on any post in Explore to save it here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            return@Scaffold
-        }
-
+        } else {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(160.dp),
             contentPadding = PaddingValues(AppFeed.Padding),
             verticalItemSpacing = AppFeed.Spacing,
             horizontalArrangement = Arrangement.spacedBy(AppFeed.Spacing),
-            modifier = Modifier.fillMaxSize().padding(padding).clipToBounds()
+            modifier = Modifier.fillMaxSize().clipToBounds()
         ) {
             items(favorites, key = { it.id }) { fav ->
                 with(sharedTransitionScope) {
@@ -138,6 +177,7 @@ fun FavoritesScreen(
                     }
                 }
             }
+        }
         }
     }
 }

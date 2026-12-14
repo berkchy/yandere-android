@@ -6,7 +6,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
@@ -57,6 +56,7 @@ fun YandereApp(viewModel: AppViewModel) {
     val selectedPost by viewModel.selectedPost.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     var showDownloads by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.initialize(); viewModel.syncActiveDownloads(context) }
@@ -101,17 +101,8 @@ fun YandereApp(viewModel: AppViewModel) {
                             label = { Text("Favorites") },
                             colors = navigationBarItemColors()
                         )
-                        // Downloads is a sheet over the current tab, not a
-                        // destination: tapping toggles it, and every sheet
-                        // exit (drag/scrim/back/close) clears this via
-                        // onDismiss so the selected state never sticks.
-                        NavigationBarItem(
-                            selected = showDownloads,
-                            onClick = { showDownloads = !showDownloads },
-                            icon = { Icon(Icons.Filled.Download, contentDescription = "Downloads") },
-                            label = { Text("Downloads") },
-                            colors = navigationBarItemColors()
-                        )
+                        // Downloads lives in the top bar now; the bottom bar
+                        // stays focused on the two core destinations.
                     }
                 }
             }
@@ -125,7 +116,6 @@ fun YandereApp(viewModel: AppViewModel) {
                     GalleryScreen(
                         state = galleryState,
                         favoriteIds = favoriteIds,
-                        settings = settings,
                         onQueryChange = viewModel::onQueryChange,
                         onSearch = viewModel::applySearch,
                         onTagClick = viewModel::searchTag,
@@ -134,11 +124,6 @@ fun YandereApp(viewModel: AppViewModel) {
                         onNextPage = viewModel::nextPage,
                         onPageSizeChange = viewModel::setPageSize,
                         onRatingsChange = viewModel::setRatings,
-                        onToggleDarkMode = viewModel::toggleDarkMode,
-                        onToggleDynamicColor = viewModel::toggleDynamicColor,
-                        onDownloadFolderChange = viewModel::setDownloadFolder,
-                        onWifiOnlyDownloadsChange = viewModel::setWifiOnlyDownloads,
-                        onFilenamePatternChange = viewModel::setFilenamePattern,
                         onRefresh = viewModel::refresh,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onPostClick = { post ->
@@ -147,6 +132,8 @@ fun YandereApp(viewModel: AppViewModel) {
                         },
                         onDownload = { post -> viewModel.enqueueDownload(context, post) },
                         onLayoutChange = viewModel::setFeedLayout,
+                        onDownloadsClick = { showDownloads = true },
+                        onSettingsClick = { showSettings = true },
                         animatedVisibilityScope = this@composable,
                         sharedTransitionScope = this@SharedTransitionLayout
                     )
@@ -191,6 +178,10 @@ fun YandereApp(viewModel: AppViewModel) {
                             navController.navigate(Routes.detail(fav.id))
                         },
                         onRemove = viewModel::removeFavorite,
+                        onDownloadsClick = { showDownloads = true },
+                        onSettingsClick = { showSettings = true },
+                        onRefresh = viewModel::refresh,
+                        isRefreshInProgress = galleryState.isLoading,
                         onTagClick = { tag ->
                             viewModel.searchTag(tag)
                             navController.navigate(Routes.GALLERY) {
@@ -203,6 +194,17 @@ fun YandereApp(viewModel: AppViewModel) {
                         sharedTransitionScope = this@SharedTransitionLayout
                     )
                 }
+            }
+            if (showSettings) {
+                app.yande.re.ui.screens.SettingsSheet(
+                    settings = settings,
+                    onToggleDarkMode = viewModel::toggleDarkMode,
+                    onToggleDynamicColor = viewModel::toggleDynamicColor,
+                    onDownloadFolderChange = viewModel::setDownloadFolder,
+                    onWifiOnlyDownloadsChange = viewModel::setWifiOnlyDownloads,
+                    onFilenamePatternChange = viewModel::setFilenamePattern,
+                    onDismiss = { showSettings = false }
+                )
             }
             if (showDownloads) {
                 app.yande.re.ui.screens.DownloadManagerSheet(
