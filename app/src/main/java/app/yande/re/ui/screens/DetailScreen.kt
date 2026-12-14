@@ -218,7 +218,13 @@ fun DetailScreen(
         }
 
         if (showInfo) {
-            ModalBottomSheet(onDismissRequest = { showInfo = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            ModalBottomSheet(
+                onDismissRequest = { showInfo = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                scrimColor = Color.Black.copy(alpha = 0.45f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = app.yande.re.ui.theme.AppRadius.ExtraLarge, topEnd = app.yande.re.ui.theme.AppRadius.ExtraLarge)
+            ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)

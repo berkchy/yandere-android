@@ -145,8 +145,8 @@ fun PostCard(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f),
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            shadowElevation = 2.dp,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            shadowElevation = 3.dp,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                         ) {
                             Icon(
                                 imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,

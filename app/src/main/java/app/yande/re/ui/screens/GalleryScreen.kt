@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +20,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -60,6 +59,7 @@ import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
@@ -82,6 +82,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
@@ -93,16 +94,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -110,11 +108,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.yande.re.R
 import app.yande.re.data.local.UserSettings
 import app.yande.re.model.Post
 import app.yande.re.ui.FeedLayout
 import app.yande.re.ui.GalleryUiState
+import app.yande.re.ui.components.AppHeaderBar
 import app.yande.re.ui.components.PostCard
 import app.yande.re.ui.theme.AppFeed
 import app.yande.re.ui.theme.AppHeader
@@ -169,12 +167,15 @@ fun GalleryScreen(
             // capsule and pagination row all share surfaceContainerLow, so
             // the feed starts ~30dp higher than with three stacked bars.
             Column(modifier = Modifier.fillMaxWidth()) {
-                CompactTopBar(
-                    feedLayout = state.feedLayout,
-                    onLayoutClick = { onLayoutChange(state.feedLayout.next()) },
-                    onRefresh = onRefresh,
-                    onSettings = { showSettings = true }
-                )
+                AppHeaderBar(title = "Explore") {
+                    CompactTooltip("Feed layout: ${state.feedLayout.label} — tap to switch") {
+                        IconButton(onClick = { onLayoutChange(state.feedLayout.next()) }) {
+                            Icon(feedLayoutIcon(state.feedLayout), contentDescription = "Feed layout: ${state.feedLayout.label}. Tap to switch layout")
+                        }
+                    }
+                    IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+                }
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = AppSpacing.ExtraSmall)) {
                         SearchCapsule(
@@ -261,72 +262,56 @@ fun GalleryScreen(
     }
 
     if (showSettings) {
-        ModalBottomSheet(onDismissRequest = { showSettings = false }) {
-            Column(modifier = Modifier.padding(horizontal = AppSpacing.ExtraLarge, vertical = AppSpacing.Small).verticalScroll(rememberScrollState())) {
-                Text("Settings", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(AppSpacing.Large))
-                SettingRow("Dark mode", "Use dark theme", settings.darkMode, onToggleDarkMode)
-                SettingRow("Dynamic color", "Use Material You colors on Android 12+", settings.dynamicColor, onToggleDynamicColor)
-                Spacer(Modifier.height(AppSpacing.Large))
-                Text("Downloads", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(AppSpacing.Small))
-                OutlinedTextField(
-                    value = settings.downloadFolder,
-                    onValueChange = onDownloadFolderChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    label = { Text("Download subfolder") },
-                    placeholder = { Text("Pictures/YandeM3") }
-                )
-                Spacer(Modifier.height(AppSpacing.Small))
-                SettingRow("Wi-Fi only downloads", "Allow downloads only on Wi-Fi", settings.wifiOnlyDownloads, onWifiOnlyDownloadsChange)
-                Spacer(Modifier.height(AppSpacing.Small))
-                Text("Filename pattern", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(AppSpacing.ExtraSmall))
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
-                    FilterChip(selected = settings.filenamePattern == "post_id", onClick = { onFilenamePatternChange("post_id") }, label = { Text("Post ID") }, shape = MaterialTheme.shapes.medium)
-                    FilterChip(selected = settings.filenamePattern == "yande_id_md5", onClick = { onFilenamePatternChange("yande_id_md5") }, label = { Text("yande_<id>_<hash>") }, shape = MaterialTheme.shapes.medium)
-                }
-                Spacer(Modifier.height(AppSpacing.ExtraLarge))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CompactTopBar(
-    feedLayout: FeedLayout,
-    onLayoutClick: () -> Unit,
-    onRefresh: () -> Unit,
-    onSettings: () -> Unit
-) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(AppHeader.TopBarHeight)
-                .padding(horizontal = AppSpacing.Medium),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.ExtraSmall)
+        ModalBottomSheet(
+            onDismissRequest = { showSettings = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            scrimColor = Color.Black.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(topStart = AppRadius.ExtraLarge, topEnd = AppRadius.ExtraLarge),
+            dragHandle = { BottomSheetDefaults.DragHandle(modifier = Modifier.padding(vertical = AppSpacing.Small)) }
         ) {
-            Image(
-                painter = painterResource(R.drawable.app_logo),
-                contentDescription = "App logo",
-                modifier = Modifier.size(26.dp).clip(RoundedCornerShape(AppRadius.ExtraSmall)),
-                contentScale = ContentScale.Crop
-            )
-            Text("Explore", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.weight(1f))
-            CompactTooltip("Feed layout: ${feedLayout.label} — tap to switch") {
-                IconButton(onClick = onLayoutClick) {
-                    Icon(feedLayoutIcon(feedLayout), contentDescription = "Feed layout: ${feedLayout.label}. Tap to switch layout")
+            Column(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = AppSpacing.Large, vertical = AppSpacing.Small)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
+            ) {
+                Text("Settings", style = MaterialTheme.typography.titleMedium)
+                // Grouped tonal setting cards (Metrolist-style): related
+                // rows share one rounded surfaceContainerHigh container.
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+                    Column(modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = AppSpacing.Small)) {
+                        SettingRow("Dark mode", "Use dark theme", settings.darkMode, onToggleDarkMode)
+                        SettingRow("Dynamic color", "Use Material You colors on Android 12+", settings.dynamicColor, onToggleDynamicColor)
+                    }
                 }
+                Text("Downloads", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+                    Column(modifier = Modifier.padding(AppSpacing.Medium), verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+                        OutlinedTextField(
+                            value = settings.downloadFolder,
+                            onValueChange = onDownloadFolderChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            label = { Text("Download subfolder") },
+                            placeholder = { Text("Pictures/YandeM3") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                        SettingRow("Wi-Fi only downloads", "Allow downloads only on Wi-Fi", settings.wifiOnlyDownloads, onWifiOnlyDownloadsChange)
+                        Text("Filename pattern", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+                            FilterChip(selected = settings.filenamePattern == "post_id", onClick = { onFilenamePatternChange("post_id") }, label = { Text("Post ID") }, shape = MaterialTheme.shapes.medium)
+                            FilterChip(selected = settings.filenamePattern == "yande_id_md5", onClick = { onFilenamePatternChange("yande_id_md5") }, label = { Text("yande_<id>_<hash>") }, shape = MaterialTheme.shapes.medium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(AppSpacing.Medium))
             }
-            IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
-            IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
         }
     }
 }
@@ -708,9 +693,16 @@ private fun QuickActionsSheet(
     onSearchTags: () -> Unit,
     onCopyTags: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        scrimColor = Color.Black.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(topStart = AppRadius.ExtraLarge, topEnd = AppRadius.ExtraLarge),
+        dragHandle = { BottomSheetDefaults.DragHandle(modifier = Modifier.padding(vertical = AppSpacing.Small)) }
+    ) {
         Column(
-            modifier = Modifier.padding(horizontal = AppSpacing.Large, vertical = AppSpacing.Small),
+            modifier = Modifier.navigationBarsPadding().padding(horizontal = AppSpacing.Large, vertical = AppSpacing.Small),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)
         ) {
             Column {
@@ -810,7 +802,7 @@ private fun RatingIconButton(
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
         Row(

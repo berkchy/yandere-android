@@ -101,9 +101,13 @@ fun YandereApp(viewModel: AppViewModel) {
                             label = { Text("Favorites") },
                             colors = navigationBarItemColors()
                         )
+                        // Downloads is a sheet over the current tab, not a
+                        // destination: tapping toggles it, and every sheet
+                        // exit (drag/scrim/back/close) clears this via
+                        // onDismiss so the selected state never sticks.
                         NavigationBarItem(
                             selected = showDownloads,
-                            onClick = { showDownloads = true },
+                            onClick = { showDownloads = !showDownloads },
                             icon = { Icon(Icons.Filled.Download, contentDescription = "Downloads") },
                             label = { Text("Downloads") },
                             colors = navigationBarItemColors()
